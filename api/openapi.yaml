@@ -1,0 +1,588 @@
+openapi: 3.0.3
+info:
+  title: PulseWatch API
+  version: 1.0.0
+  description: HTTP uptime monitoring, incident tracking, webhook notifications, and public status pages.
+servers:
+  - url: /
+paths:
+  /healthz:
+    get:
+      summary: Service health check
+      tags: [System]
+      responses:
+        "200":
+          description: Service and database are healthy
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    example: ok
+        "503":
+          description: Database is unreachable
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /openapi.yaml:
+    get:
+      summary: OpenAPI specification
+      tags: [System]
+      responses:
+        "200":
+          description: OpenAPI YAML document
+          content:
+            application/yaml:
+              schema:
+                type: string
+  /api/v1/auth/register:
+    post:
+      summary: Register a new account
+      tags: [Auth]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RegisterRequest"
+      responses:
+        "201":
+          description: Account created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthResponse"
+        "400":
+          description: Validation error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "409":
+          description: Email or status slug already exists
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /api/v1/auth/login:
+    post:
+      summary: Authenticate with email and password
+      tags: [Auth]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LoginRequest"
+      responses:
+        "200":
+          description: Authenticated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthResponse"
+        "400":
+          description: Validation error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Invalid credentials
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /api/v1/auth/me:
+    get:
+      summary: Get current authenticated user
+      tags: [Auth]
+      security:
+        - BearerAuth: []
+      responses:
+        "200":
+          description: Current user profile
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/User"
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /api/v1/monitors:
+    get:
+      summary: List monitors owned by the authenticated user
+      tags: [Monitors]
+      security:
+        - BearerAuth: []
+      responses:
+        "200":
+          description: Monitor summaries
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/MonitorSummary"
+        "401":
+          description: Unauthorized
+    post:
+      summary: Create a new monitor
+      tags: [Monitors]
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateMonitorRequest"
+      responses:
+        "201":
+          description: Monitor created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Monitor"
+        "400":
+          description: Validation error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Unauthorized
+  /api/v1/monitors/{id}:
+    parameters:
+      - $ref: "#/components/parameters/MonitorID"
+    get:
+      summary: Get monitor details and 24h metrics
+      tags: [Monitors]
+      security:
+        - BearerAuth: []
+      responses:
+        "200":
+          description: Monitor summary
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MonitorSummary"
+        "401":
+          description: Unauthorized
+        "404":
+          description: Monitor not found
+    patch:
+      summary: Update monitor configuration
+      tags: [Monitors]
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateMonitorRequest"
+      responses:
+        "200":
+          description: Updated monitor
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Monitor"
+        "400":
+          description: Validation error
+        "401":
+          description: Unauthorized
+        "404":
+          description: Monitor not found
+    delete:
+      summary: Delete a monitor
+      tags: [Monitors]
+      security:
+        - BearerAuth: []
+      responses:
+        "204":
+          description: Deleted
+        "401":
+          description: Unauthorized
+        "404":
+          description: Monitor not found
+  /api/v1/monitors/{id}/checks:
+    parameters:
+      - $ref: "#/components/parameters/MonitorID"
+      - name: limit
+        in: query
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 200
+          default: 50
+    get:
+      summary: List recent check results for a monitor
+      tags: [Monitors]
+      security:
+        - BearerAuth: []
+      responses:
+        "200":
+          description: Check results
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/CheckResult"
+        "401":
+          description: Unauthorized
+        "404":
+          description: Monitor not found
+  /api/v1/monitors/{id}/incidents:
+    parameters:
+      - $ref: "#/components/parameters/MonitorID"
+      - name: limit
+        in: query
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 100
+          default: 20
+    get:
+      summary: List incidents for a monitor
+      tags: [Monitors]
+      security:
+        - BearerAuth: []
+      responses:
+        "200":
+          description: Incidents
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Incident"
+        "401":
+          description: Unauthorized
+        "404":
+          description: Monitor not found
+  /api/v1/public/status/{slug}:
+    parameters:
+      - name: slug
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: "^[a-z0-9][a-z0-9-]{1,48}[a-z0-9]$"
+    get:
+      summary: Public status page data (no authentication required)
+      tags: [Public Status]
+      responses:
+        "200":
+          description: Public status page snapshot (never exposes webhook_url)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicStatusPage"
+        "400":
+          description: Invalid status slug
+        "404":
+          description: Status page not found
+components:
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  parameters:
+    MonitorID:
+      name: id
+      in: path
+      required: true
+      schema:
+        type: integer
+        format: int64
+        minimum: 1
+  schemas:
+    ErrorResponse:
+      type: object
+      properties:
+        error:
+          type: string
+    RegisterRequest:
+      type: object
+      required: [email, password]
+      properties:
+        email:
+          type: string
+          format: email
+        password:
+          type: string
+          minLength: 8
+        status_slug:
+          type: string
+          pattern: "^[a-z0-9][a-z0-9-]{1,48}[a-z0-9]$"
+    LoginRequest:
+      type: object
+      required: [email, password]
+      properties:
+        email:
+          type: string
+          format: email
+        password:
+          type: string
+    User:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+        email:
+          type: string
+          format: email
+        status_slug:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+    AuthResponse:
+      type: object
+      properties:
+        token:
+          type: string
+        user:
+          $ref: "#/components/schemas/User"
+    CreateMonitorRequest:
+      type: object
+      required: [name, url]
+      properties:
+        name:
+          type: string
+          maxLength: 120
+        url:
+          type: string
+          format: uri
+        interval_sec:
+          type: integer
+          minimum: 10
+          maximum: 3600
+          default: 60
+        timeout_ms:
+          type: integer
+          minimum: 500
+          maximum: 30000
+          default: 5000
+        expected_status:
+          type: integer
+          minimum: 100
+          maximum: 599
+          default: 200
+        failure_threshold:
+          type: integer
+          minimum: 1
+          maximum: 10
+          default: 2
+        webhook_url:
+          type: string
+          format: uri
+          nullable: true
+        is_active:
+          type: boolean
+          default: true
+        is_public:
+          type: boolean
+          default: true
+    UpdateMonitorRequest:
+      type: object
+      properties:
+        name:
+          type: string
+          maxLength: 120
+        url:
+          type: string
+          format: uri
+        interval_sec:
+          type: integer
+          minimum: 10
+          maximum: 3600
+        timeout_ms:
+          type: integer
+          minimum: 500
+          maximum: 30000
+        expected_status:
+          type: integer
+          minimum: 100
+          maximum: 599
+        failure_threshold:
+          type: integer
+          minimum: 1
+          maximum: 10
+        webhook_url:
+          type: string
+          format: uri
+          nullable: true
+        is_active:
+          type: boolean
+        is_public:
+          type: boolean
+    Monitor:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+        user_id:
+          type: integer
+          format: int64
+        name:
+          type: string
+        url:
+          type: string
+        interval_sec:
+          type: integer
+        timeout_ms:
+          type: integer
+        expected_status:
+          type: integer
+        failure_threshold:
+          type: integer
+        webhook_url:
+          type: string
+          nullable: true
+        is_active:
+          type: boolean
+        is_public:
+          type: boolean
+        status:
+          type: string
+          enum: [unknown, up, down]
+        consecutive_failures:
+          type: integer
+        last_checked_at:
+          type: string
+          format: date-time
+          nullable: true
+        next_check_at:
+          type: string
+          format: date-time
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+    MonitorSummary:
+      allOf:
+        - $ref: "#/components/schemas/Monitor"
+        - type: object
+          properties:
+            uptime_24h:
+              type: number
+              format: double
+            last_latency_ms:
+              type: integer
+              nullable: true
+            avg_latency_ms:
+              type: integer
+              nullable: true
+            p95_latency_ms:
+              type: integer
+              nullable: true
+    CheckResult:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+        monitor_id:
+          type: integer
+          format: int64
+        ok:
+          type: boolean
+        status_code:
+          type: integer
+          nullable: true
+        latency_ms:
+          type: integer
+        error_message:
+          type: string
+          nullable: true
+        checked_at:
+          type: string
+          format: date-time
+    Incident:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+        monitor_id:
+          type: integer
+          format: int64
+        monitor_name:
+          type: string
+        started_at:
+          type: string
+          format: date-time
+        resolved_at:
+          type: string
+          format: date-time
+          nullable: true
+        initial_error:
+          type: string
+    PublicCheckBar:
+      type: object
+      properties:
+        ok:
+          type: boolean
+        latency_ms:
+          type: integer
+        checked_at:
+          type: string
+          format: date-time
+    PublicMonitorStatus:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+        name:
+          type: string
+        url:
+          type: string
+        status:
+          type: string
+          enum: [unknown, up, down]
+        uptime_24h:
+          type: number
+          format: double
+        last_checked_at:
+          type: string
+          format: date-time
+          nullable: true
+        recent_checks:
+          type: array
+          items:
+            $ref: "#/components/schemas/PublicCheckBar"
+    PublicStatusPage:
+      type: object
+      properties:
+        slug:
+          type: string
+        overall_status:
+          type: string
+          enum: [operational, degraded, major_outage]
+        updated_at:
+          type: string
+          format: date-time
+        monitors:
+          type: array
+          items:
+            $ref: "#/components/schemas/PublicMonitorStatus"
+        incidents:
+          type: array
+          items:
+            $ref: "#/components/schemas/Incident"
