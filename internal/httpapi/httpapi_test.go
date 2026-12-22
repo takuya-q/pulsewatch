@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/takuya-q/pulsewatch/internal/domain"
+	"github.com/takuya-q/pulsewatch/web"
 )
 
 type fakeStore struct {
@@ -507,5 +508,57 @@ func TestPublicStatus_NoAuthAndNoWebhookLeak(t *testing.T) {
 	rec = doJSONRequest(handler, http.MethodGet, "/api/v1/public/status/bad!slug", "", nil)
 	if rec.Code != http.StatusBadRequest {
 		t.Fatalf("expected 400 for invalid slug, got %d", rec.Code)
+	}
+}
+
+func TestUIHandler_RoutesAndNoAPIOverlap(t *testing.T) {
+	store := newFakeStore()
+	srv := newTestServer(store, false)
+	srv.SetUIHandler(web.Handler())
+	handler := srv.Handler()
+
+	// UI routes return expected HTML/CSS/JS assets.
+	for _, tc := range []struct {
+		path     string
+		wantType string
+		wantBody string
+	}{
+		{"/", "text/html", "PulseWatch Dashboard"},
+		{"/status/demo", "text/html", "PulseWatch Status"},
+		{"/style.css", "text/css", "--accent"},
+		{"/app.js", "application/javascript", "pulsewatch_token"},
+		{"/status.js", "application/javascript", "/api/v1/public/status/"},
+	} {
+		rec := doJSONRequest(handler, http.MethodGet, tc.path, "", nil)
+		if rec.Code != http.StatusOK {
+			t.Fatalf("expected 200 on %s, got %d", tc.path, rec.Code)
+		}
+		if ct := rec.Header().Get("Content-Type"); !strings.Contains(ct, tc.wantType) {
+			t.Fatalf("expected Content-Type containing %q on %s, got %q", tc.wantType, tc.path, ct)
+		}
+		if !strings.Contains(rec.Body.String(), tc.wantBody) {
+			t.Fatalf("expected body on %s to contain %q", tc.path, tc.wantBody)
+		}
+	}
+
+	// API and system routes are never shadowed by the UI handler.
+	rec := doJSONRequest(handler, http.MethodGet, "/healthz", "", nil)
+	if rec.Code != http.StatusOK || !strings.Contains(rec.Header().Get("Content-Type"), "application/json") {
+		t.Fatalf("expected 200 JSON on /healthz, got %d (%s)", rec.Code, rec.Header().Get("Content-Type"))
+	}
+
+	rec = doJSONRequest(handler, http.MethodGet, "/openapi.yaml", "", nil)
+	if rec.Code != http.StatusOK || !strings.Contains(rec.Header().Get("Content-Type"), "application/yaml") {
+		t.Fatalf("expected 200 YAML on /openapi.yaml, got %d (%s)", rec.Code, rec.Header().Get("Content-Type"))
+	}
+
+	rec = doJSONRequest(handler, http.MethodGet, "/api/v1/auth/me", "", nil)
+	if rec.Code != http.StatusUnauthorized || !strings.Contains(rec.Header().Get("Content-Type"), "application/json") {
+		t.Fatalf("expected 401 JSON on /api/v1/auth/me, got %d (%s)", rec.Code, rec.Header().Get("Content-Type"))
+	}
+
+	rec = doJSONRequest(handler, http.MethodGet, "/api/v1/public/status/demo", "", nil)
+	if rec.Code != http.StatusNotFound || !strings.Contains(rec.Header().Get("Content-Type"), "application/json") {
+		t.Fatalf("expected 404 JSON on /api/v1/public/status/demo, got %d (%s)", rec.Code, rec.Header().Get("Content-Type"))
 	}
 }

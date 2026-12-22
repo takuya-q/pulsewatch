@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>PulseWatch Status</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <span class="brand-dot" aria-hidden="true"></span>
+        <span>PulseWatch Status</span>
+      </div>
+      <div class="topbar-actions">
+        <span id="status-slug-label" class="user-email"></span>
+        <a class="btn btn-sm" href="/">Dashboard</a>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <div id="status-error" class="card empty-state hidden"></div>
+
+    <div id="status-content" class="hidden">
+      <section id="overall-banner" class="status-banner operational">
+        <h1 id="overall-title">Loading status...</h1>
+        <span id="overall-updated" style="font-size:0.86rem;"></span>
+      </section>
+
+      <section style="margin-bottom:24px;">
+        <div class="section-header">
+          <h2 class="section-title">Services</h2>
+          <span class="muted">Last 30 checks · Auto-refreshes every 30s</span>
+        </div>
+        <div id="public-monitors" class="stack"></div>
+      </section>
+
+      <section class="card">
+        <div class="section-header" style="margin-bottom:8px;">
+          <h2 class="section-title">Recent Incidents</h2>
+        </div>
+        <div id="public-incidents" class="incident-list"></div>
+      </section>
+    </div>
+
+    <p class="footer-note">Powered by PulseWatch</p>
+  </main>
+
+  <script src="/status.js"></script>
+</body>
+</html>

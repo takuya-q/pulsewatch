@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>PulseWatch Dashboard</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <div id="auth-view" class="auth-wrap">
+    <div class="card auth-card">
+      <div class="auth-header">
+        <div class="brand" style="justify-content:center;">
+          <span class="brand-dot" aria-hidden="true"></span>
+          <span>PulseWatch</span>
+        </div>
+        <h1>Monitor your HTTP endpoints</h1>
+        <p class="muted" style="margin:0;">Uptime checks, incident tracking, and public status pages.</p>
+      </div>
+
+      <div class="tabs" role="tablist">
+        <button id="tab-login" class="tab active" type="button" role="tab" aria-selected="true">Sign In</button>
+        <button id="tab-register" class="tab" type="button" role="tab" aria-selected="false">Create Account</button>
+      </div>
+
+      <div id="auth-error" class="alert alert-error hidden" role="alert"></div>
+
+      <form id="auth-form" class="form-stack">
+        <div class="field">
+          <label for="auth-email">Email</label>
+          <input id="auth-email" type="email" autocomplete="email" required placeholder="you@example.com">
+        </div>
+        <div class="field">
+          <label for="auth-password">Password</label>
+          <input id="auth-password" type="password" autocomplete="current-password" required minlength="8" placeholder="At least 8 characters">
+        </div>
+        <div id="slug-field" class="field hidden">
+          <label for="auth-slug">Public status slug (optional)</label>
+          <input id="auth-slug" type="text" placeholder="my-services" pattern="[a-z0-9][a-z0-9-]{1,48}[a-z0-9]">
+        </div>
+        <button id="auth-submit" class="btn btn-primary" type="submit">Sign In</button>
+      </form>
+    </div>
+  </div>
+
+  <div id="dashboard-view" class="hidden">
+    <header class="topbar">
+      <div class="topbar-inner">
+        <div class="brand">
+          <span class="brand-dot" aria-hidden="true"></span>
+          <span>PulseWatch</span>
+        </div>
+        <div class="topbar-actions">
+          <span id="user-email" class="user-email"></span>
+          <a id="public-status-link" class="btn btn-sm" href="#" target="_blank" rel="noopener noreferrer">Public Status</a>
+          <a class="btn btn-sm" href="/openapi.yaml" target="_blank" rel="noopener noreferrer">OpenAPI</a>
+          <button id="refresh-btn" class="btn btn-sm" type="button">Refresh</button>
+          <button id="logout-btn" class="btn btn-sm" type="button">Sign Out</button>
+        </div>
+      </div>
+    </header>
+
+    <main class="container">
+      <div id="dash-notice" class="alert hidden" role="status"></div>
+
+      <section class="kpi-grid" aria-label="Summary metrics">
+        <div class="kpi-card">
+          <div class="kpi-label">Monitors</div>
+          <div id="kpi-total" class="kpi-value">0</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">Up</div>
+          <div id="kpi-up" class="kpi-value" style="color:var(--up);">0</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">Down</div>
+          <div id="kpi-down" class="kpi-value" style="color:var(--down);">0</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">Avg 24h Uptime</div>
+          <div id="kpi-uptime" class="kpi-value">—</div>
+        </div>
+      </section>
+
+      <section class="card" style="margin-bottom:20px;">
+        <div class="section-header" style="margin-bottom:12px;">
+          <h2 class="section-title">Add Monitor</h2>
+          <span class="muted">HTTP/HTTPS endpoint probe</span>
+        </div>
+        <form id="create-monitor-form" class="form-stack">
+          <div class="form-grid">
+            <div class="field">
+              <label for="m-name">Name</label>
+              <input id="m-name" type="text" maxlength="120" required placeholder="Production API">
+            </div>
+            <div class="field">
+              <label for="m-url">Target URL</label>
+              <input id="m-url" type="url" required placeholder="https://api.example.com/health">
+            </div>
+            <div class="field">
+              <label for="m-webhook">Webhook URL (optional)</label>
+              <input id="m-webhook" type="url" placeholder="https://hooks.example.com/alert">
+            </div>
+          </div>
+          <div class="form-grid">
+            <div class="field">
+              <label for="m-interval">Interval (sec)</label>
+              <input id="m-interval" type="number" min="10" max="3600" value="60" required>
+            </div>
+            <div class="field">
+              <label for="m-timeout">Timeout (ms)</label>
+              <input id="m-timeout" type="number" min="500" max="30000" value="5000" required>
+            </div>
+            <div class="field">
+              <label for="m-expected">Expected HTTP status</label>
+              <input id="m-expected" type="number" min="100" max="599" value="200" required>
+            </div>
+            <div class="field">
+              <label for="m-threshold">Failure threshold</label>
+              <input id="m-threshold" type="number" min="1" max="10" value="2" required>
+            </div>
+          </div>
+          <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;">
+            <div class="checkbox-row">
+              <label><input id="m-public" type="checkbox" checked> Show on public status page</label>
+            </div>
+            <button id="create-monitor-btn" class="btn btn-primary" type="submit">Create Monitor</button>
+          </div>
+        </form>
+      </section>
+
+      <section>
+        <div class="section-header">
+          <h2 class="section-title">Monitors</h2>
+          <span id="last-updated" class="muted">Auto-refreshes every 15s</span>
+        </div>
+        <div id="monitors-list" class="stack"></div>
+      </section>
+    </main>
+  </div>
+
+  <script src="/app.js"></script>
+</body>
+</html>

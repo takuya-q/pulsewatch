@@ -15,6 +15,7 @@ import (
 	"github.com/takuya-q/pulsewatch/internal/httpapi"
 	"github.com/takuya-q/pulsewatch/internal/notifier"
 	"github.com/takuya-q/pulsewatch/internal/storage/postgres"
+	"github.com/takuya-q/pulsewatch/web"
 )
 
 const (
@@ -63,6 +64,7 @@ func run(logger *slog.Logger) error {
 	scheduler := checker.NewScheduler(store, workerPool, cfg.SchedulerTick, logger)
 
 	apiServer := httpapi.NewServer(store, cfg.JWTSecret, cfg.AllowPrivateIPs, logger)
+	apiServer.SetUIHandler(web.Handler())
 	httpServer := &http.Server{
 		Addr:         cfg.HTTPAddr,
 		Handler:      apiServer.Handler(),
