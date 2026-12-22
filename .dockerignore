@@ -1,0 +1,9 @@
+.git
+.github
+bin/
+*.exe
+.env
+.env.*
+!.env.example
+README.md
+*.log
