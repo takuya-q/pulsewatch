@@ -17,14 +17,14 @@ Self-hosted HTTP uptime monitoring, incident tracking, webhook alerting, and pub
 
 ```mermaid
 flowchart LR
-    Client["Browser / API Client"] -->|HTTP + JWT| API["HTTP API & Embedded UI"]
+    Client["Browser / API Client"] -->|"HTTP + JWT"| API["HTTP API & Embedded UI"]
     API --> Store["PostgreSQL (pgxpool + migrations)"]
-    Scheduler["Scheduler"] -->|ListDueMonitors| Store
-    Scheduler -->|TryEnqueue (dedup)| Pool["Worker Pool"]
-    Pool -->|HTTP GET (netguard SSRF)| Target["Monitored Endpoints"]
-    Pool -->|RecordCheckResult tx| Store
-    Pool -->|EventOpened / EventResolved| Notifier["Webhook Notifier (semaphore + retries)"]
-    Notifier -->|HTTP POST (netguard SSRF)| Webhook["Webhook Receivers"]
+    Scheduler["Scheduler"] -->|"ListDueMonitors"| Store
+    Scheduler -->|"TryEnqueue (dedup)"| Pool["Worker Pool"]
+    Pool -->|"HTTP GET (netguard SSRF)"| Target["Monitored Endpoints"]
+    Pool -->|"RecordCheckResult tx"| Store
+    Pool -->|"EventOpened / EventResolved"| Notifier["Webhook Notifier (semaphore + retries)"]
+    Notifier -->|"HTTP POST (netguard SSRF)"| Webhook["Webhook Receivers"]
 ```
 
 ## Quick Start
